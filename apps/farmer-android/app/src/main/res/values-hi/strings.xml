@@ -48,4 +48,5 @@
 <string name="send">संदेश भेजें</string>
 <string name="market_name">मंडी का नाम</string>
 <string name="source_day">भाव की तारीख (YYYY-MM-DD)</string>
+<string name="forecast_label">भाव का अनुमान</string><string name="price_range">दर्ज न्यूनतम–अधिकतम</string>
 </resources>

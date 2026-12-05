@@ -193,3 +193,31 @@ def verify(uid: UUID, data: Verification, db=DB, user=USER):
             (uid, data.check_label, data.reviewer_label, user.id),
         )
     )
+
+
+class Rename(Model):
+    name: str = Field(min_length=1, max_length=120)
+    reason: str = Field(min_length=1, max_length=500)
+
+
+@router.patch("/admin/references/{kind}/{rid}")
+def rename(
+    kind: Literal["markets", "commodities", "varieties"],
+    rid: UUID,
+    data: Rename,
+    db=DB,
+    user=USER,
+):
+    require(user, "admin")
+    if not db.execute("SELECT id FROM " + kind + " WHERE id=%s", (rid,)).fetchone():
+        raise HTTPException(404, "Reference unavailable")
+    db.execute(
+        "SELECT rename_reference(%s,%s,%s,%s)", (kind, rid, data.name, data.reason)
+    )
+    return {"id": rid, "name": data.name}
+
+
+@router.get("/admin/audit")
+def audit(db=DB, user=USER):
+    require(user, "admin")
+    return db.execute("SELECT * FROM audit_history(100)").fetchall()

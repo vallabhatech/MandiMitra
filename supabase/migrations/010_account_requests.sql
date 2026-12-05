@@ -1,0 +1,12 @@
+BEGIN;
+SET LOCAL search_path=mandi,pg_catalog;
+CREATE TABLE account_requests(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),owner_id uuid NOT NULL,kind text NOT NULL CHECK(kind IN ('deletion','appeal')),reason text NOT NULL,status text NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','reviewed')),resolution text,reviewed_by uuid,reviewed_at timestamptz,created_at timestamptz DEFAULT now());
+ALTER TABLE account_requests ENABLE ROW LEVEL SECURITY;
+CREATE POLICY request_read ON account_requests FOR SELECT USING(owner_id=actor() OR actor_role()='admin');
+CREATE POLICY request_create ON account_requests FOR INSERT WITH CHECK(owner_id=actor() AND status='pending');
+CREATE POLICY request_review ON account_requests FOR UPDATE USING(actor_role()='admin') WITH CHECK(actor_role()='admin' AND reviewed_by=actor());
+GRANT SELECT,INSERT ON account_requests TO mandi_request;
+GRANT UPDATE(status,resolution,reviewed_by,reviewed_at) ON account_requests TO mandi_request;
+CREATE TRIGGER request_decision AFTER UPDATE ON account_requests FOR EACH ROW EXECUTE FUNCTION audit_change();
+CREATE POLICY different_seller ON bids AS RESTRICTIVE FOR INSERT WITH CHECK(NOT EXISTS(SELECT FROM listings WHERE id=listing_id AND seller_id=actor()));
+COMMIT;

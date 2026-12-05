@@ -4,7 +4,7 @@
 
 This document describes the target monorepo layout for the future implementation. It is a **proposed structure**, not a claim that these application files already exist.
 
-The repository currently contains the project README, visual banner and planning documents. Implementation directories should be added as the corresponding work begins, rather than creating empty folders for every future idea.
+At the original blueprint commit the repository contained the project README, visual banner and planning documents. The [implementation matrix](14-verification.md) links to the current components. Implementation directories should be added as the corresponding work begins, rather than creating empty folders for every future idea.
 
 ## 2. Target directory tree
 

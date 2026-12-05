@@ -48,4 +48,5 @@
 <string name="send">Send message</string>
 <string name="market_name">Market name</string>
 <string name="source_day">Observation date (YYYY-MM-DD)</string>
+<string name="forecast_label">Price estimate</string><string name="price_range">Observed minimum–maximum</string>
 </resources>

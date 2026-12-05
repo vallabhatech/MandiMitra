@@ -1,3 +1,4 @@
+from typing import Literal
 from uuid import UUID
 from fastapi import APIRouter, HTTPException, Request, Query
 from .core import require, one, replay
@@ -182,3 +183,43 @@ def export_account(db=DB, user=USER):
 def operations(db=DB, user=USER):
     require(user, "admin")
     return one(db.execute("SELECT operations_summary() AS summary"))["summary"]
+
+
+@router.post("/me/requests/{kind}", status_code=201)
+def account_request(
+    kind: Literal["deletion", "appeal"], data: Resolution, db=DB, user=USER
+):
+    require(user)
+    return insert(
+        db,
+        "account_requests",
+        dict(owner_id=user.id, kind=kind, reason=data.resolution),
+    )
+
+
+@router.get("/me/requests")
+def own_requests(db=DB, user=USER):
+    require(user)
+    return db.execute(
+        "SELECT * FROM account_requests WHERE owner_id=%s ORDER BY created_at DESC",
+        (user.id,),
+    ).fetchall()
+
+
+@router.get("/admin/account-requests")
+def account_cases(db=DB, user=USER):
+    require(user, "admin")
+    return db.execute(
+        "SELECT * FROM account_requests ORDER BY reviewed_at NULLS FIRST,created_at LIMIT 100"
+    ).fetchall()
+
+
+@router.post("/admin/account-requests/{rid}/review")
+def review_account_case(rid: UUID, data: Resolution, db=DB, user=USER):
+    require(user, "admin")
+    return one(
+        db.execute(
+            "UPDATE account_requests SET status='reviewed',resolution=%s,reviewed_by=%s,reviewed_at=now() WHERE id=%s AND status='pending' RETURNING *",
+            (data.resolution, user.id, rid),
+        )
+    )

@@ -327,3 +327,63 @@ class Platform(unittest.TestCase):
             self.assertEqual(
                 db.execute("SELECT count(*) FROM mandi.profiles").fetchone()[0], 0
             )
+
+    def test_reference_audit(self):
+        crop = self.check("GET", "commodities")[0]
+        admin = self.user("admin")
+        change = {"name": crop["name"], "reason": "Synthetic governance rehearsal"}
+        self.check(
+            "PATCH",
+            "admin/references/commodities/" + crop["id"],
+            403,
+            headers=self.user("buyer"),
+            json=change,
+        )
+        self.check(
+            "PATCH",
+            "admin/references/commodities/" + crop["id"],
+            headers=admin,
+            json=change,
+        )
+        self.assertEqual(
+            self.check("GET", "admin/audit", headers=admin)[0]["action"],
+            "reference.rename",
+        )
+        self.assertIn("feed_runs", self.check("GET", "admin/operations", headers=admin))
+
+    def test_partial_provider_page(self):
+        import httpx
+        from unittest.mock import patch
+        from services.ingestion.fetch_ogd import fetch
+
+        resource = str(uuid4())
+        manifest = dict(SOURCE, resource=resource)
+        fields = CSV.decode().strip().splitlines()
+        row = dict(zip(fields[0].split(","), fields[1].split(",")))
+        original_client = httpx.Client
+
+        def route(req):
+            records = [row] if req.url.params["offset"] == "0" else []
+            return httpx.Response(
+                200,
+                json={
+                    "total": 2,
+                    "records": records,
+                    "offset": req.url.params["offset"],
+                },
+            )
+
+        with patch(
+            "services.ingestion.fetch_ogd.httpx.Client",
+            side_effect=lambda **kwargs: original_client(
+                transport=httpx.MockTransport(route), **kwargs
+            ),
+        ):
+            with self.assertRaisesRegex(ValueError, "Incomplete page"):
+                fetch(manifest, self.dsn, "fixture-only")
+        with psycopg.connect(self.dsn) as db:
+            state = db.execute(
+                "SELECT status,counts FROM mandi.ingestion_runs WHERE resource=%s AND adapter_version='ogd-pages-1'",
+                (resource,),
+            ).fetchone()
+            self.assertEqual((state[0], state[1]["records"]), ("partial", 1))

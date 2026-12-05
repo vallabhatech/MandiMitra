@@ -183,6 +183,8 @@ def submit(
     def perform():
         locked(db, listing_id)
         lot = one(db.execute("SELECT * FROM listings WHERE id=%s", (listing_id,)))
+        if lot["seller_id"] == user.id:
+            raise HTTPException(403, "Cannot bid on your own lot")
         validate_bid(data, lot)
         bid = insert(
             db,

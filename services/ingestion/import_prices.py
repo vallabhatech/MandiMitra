@@ -82,7 +82,23 @@ def ingest(dsn, manifest, blob):
             "INSERT INTO ingestion_runs(source,resource,status,checksum) VALUES(%s,%s,'started',%s) RETURNING id",
             (manifest["source"], manifest["resource"], checksum),
         ).fetchone()["id"]
-        counts = dict(received=0, accepted=0, duplicate=0, revised=0, rejected=0)
+        manifest_hash = hashlib.sha256(
+            json.dumps(manifest, sort_keys=True).encode()
+        ).hexdigest()
+        db.execute(
+            "UPDATE ingestion_runs SET manifest_checksum=%s,terms_reference=%s,scope=%s WHERE id=%s",
+            (manifest_hash, manifest["terms"], Jsonb(manifest.get("filters", {})), run),
+        )
+        first_date = None
+        last_date = None
+        counts = dict(
+            received=0,
+            accepted=0,
+            duplicate=0,
+            revised=0,
+            rejected=0,
+            statistical_warnings=0,
+        )
         reasons = []
         try:
             rows = csv.DictReader(
@@ -150,10 +166,30 @@ def ingest(dsn, manifest, blob):
                             )
                             else "observed"
                         )
+                        prior = db.execute(
+                            """SELECT modal_price FROM observations WHERE market_id=%s AND commodity_id=%s AND variety_id IS NOT DISTINCT FROM %s AND grade IS NOT DISTINCT FROM %s AND observation_date<%s AND currency=%s AND price_unit=%s AND source=%s AND modal_price>0 ORDER BY observation_date DESC LIMIT 1""",
+                            natural,
+                        ).fetchone()
+                        if (
+                            prior
+                            and modal is not None
+                            and "warn_change_fraction" in manifest
+                            and abs(modal / prior["modal_price"] - 1)
+                            > Decimal(str(manifest["warn_change_fraction"]))
+                        ):
+                            counts["statistical_warnings"] += 1
+                            quality = "review"
                         if not old:
                             db.execute(
-                                "INSERT INTO observations(market_id,commodity_id,variety_id,grade,observation_date,currency,price_unit,source,min_price,max_price,modal_price,run_id,retrieved_at,quality) VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,now(),%s)",
-                                (*natural, *values, run, quality),
+                                "INSERT INTO observations(market_id,commodity_id,variety_id,grade,observation_date,currency,price_unit,source,min_price,max_price,modal_price,run_id,retrieved_at,quality,source_line,source_record_id) VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,now(),%s,%s,%s)",
+                                (
+                                    *natural,
+                                    *values,
+                                    run,
+                                    quality,
+                                    i,
+                                    row.get("id") or None,
+                                ),
                             )
                             outcome = "accepted"
                         elif (
@@ -170,10 +206,19 @@ def ingest(dsn, manifest, blob):
                                 (old["id"],),
                             )
                             db.execute(
-                                "UPDATE observations SET min_price=%s,max_price=%s,modal_price=%s,run_id=%s,retrieved_at=now(),quality=%s WHERE id=%s",
-                                (*values, run, quality, old["id"]),
+                                "UPDATE observations SET min_price=%s,max_price=%s,modal_price=%s,run_id=%s,retrieved_at=now(),quality=%s,source_line=%s,source_record_id=%s WHERE id=%s",
+                                (
+                                    *values,
+                                    run,
+                                    quality,
+                                    i,
+                                    row.get("id") or None,
+                                    old["id"],
+                                ),
                             )
                             outcome = "revised"
+                    first_date = min(first_date, observed) if first_date else observed
+                    last_date = max(last_date, observed) if last_date else observed
                     counts[outcome] += 1
                 except (KeyError, ValueError, InvalidOperation, AttributeError):
                     counts["rejected"] += 1
@@ -192,8 +237,8 @@ def ingest(dsn, manifest, blob):
             )
             raise
         db.execute(
-            "UPDATE ingestion_runs SET finished_at=now(),status=%s,counts=%s,rejections=%s WHERE id=%s",
-            (status, Jsonb(counts), Jsonb(reasons), run),
+            "UPDATE ingestion_runs SET finished_at=now(),status=%s,counts=%s,rejections=%s,source_start=%s,source_end=%s WHERE id=%s",
+            (status, Jsonb(counts), Jsonb(reasons), first_date, last_date, run),
         )
         return {"run_id": str(run), "status": status, **counts}
 

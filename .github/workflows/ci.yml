@@ -12,10 +12,16 @@ jobs:
           python-version: '3.12'
           cache: pip
       - run: pip install -r services/api/requirements.txt pgserver==0.1.4 ruff==0.12.10 mypy==1.17.1
-      - run: python -m ruff format --check services && python -m ruff check services
-      - run: python -m mypy --explicit-package-bases --ignore-missing-imports services
+      - run: python -m ruff format --check services infra && python -m ruff check services infra
+      - run: python -m mypy --explicit-package-bases --ignore-missing-imports services infra
       - run: python -m unittest discover -s services/api/tests -v
       - run: docker build -f services/api/Dockerfile .
+      - name: Generate versioned contract
+        run: python -c "import json; from services.api.app.main import app; print(json.dumps(app.openapi(), indent=2))" > openapi-v1.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: openapi-v1
+          path: openapi-v1.json
   web:
     runs-on: ubuntu-latest
     defaults:
@@ -43,6 +49,10 @@ jobs:
         with:
           gradle-version: '8.11.1'
       - run: gradle -p apps/farmer-android :app:assembleDebug :app:lintDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: farmer-android-debug
+          path: apps/farmer-android/app/build/outputs/apk/debug/app-debug.apk
   browser:
     runs-on: ubuntu-latest
     steps:

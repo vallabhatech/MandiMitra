@@ -9,6 +9,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
+import androidx.core.content.edit
 import androidx.core.net.toUri
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
@@ -45,10 +46,9 @@ internal fun pushClient(context: Context): FirebaseMessaging? {
 class PushService : FirebaseMessagingService() {
     override fun onNewToken(token: String) {
         // Firebase retains the token; retain only an event marker until authentication.
-        getSharedPreferences("push-state", Context.MODE_PRIVATE)
-            .edit()
-            .putLong("rotation", System.currentTimeMillis())
-            .apply()
+        getSharedPreferences("push-state", Context.MODE_PRIVATE).edit {
+            putLong("rotation", System.currentTimeMillis())
+        }
     }
 
     override fun onMessageReceived(message: RemoteMessage) {

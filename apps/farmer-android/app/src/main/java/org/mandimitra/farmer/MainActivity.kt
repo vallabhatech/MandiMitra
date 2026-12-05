@@ -296,6 +296,19 @@ class MainActivity : ComponentActivity() {
                     Column(Modifier.padding(12.dp)) {
                         Text(summary)
                         Text(
+                            strings.getString(R.string.price_range) +
+                                " " +
+                                listOf("min_price", "max_price").joinToString("–") {
+                                    if (p.isNull(it)) strings.getString(R.string.unavailable)
+                                    else p.getString(it)
+                                } +
+                                " " +
+                                p.getString("currency") +
+                                "/" +
+                                p.getString("price_unit")
+                        )
+                        PriceOutlook(origin.trim().trimEnd('/'), p, strings)
+                        Text(
                             listOf("variety", "grade")
                                 .map {
                                     if (p.isNull(it)) strings.getString(R.string.unavailable)
@@ -336,7 +349,6 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
-            Text(strings.getString(R.string.forecast))
             key(origin) { FarmerDesk(origin.trim().trimEnd('/'), strings) }
             OutlinedButton(
                 onClick = {

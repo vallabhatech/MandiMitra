@@ -1,6 +1,8 @@
 "use client";
+import { numberFor, dateFor } from "../lib/format";
 import { useLanguage } from "../lib/language";
 import { FormEvent, useEffect, useState } from "react";
+import { VoiceMitra } from "./VoiceMitra";
 import { Operations } from "./Operations";
 import { Privacy } from "./Privacy";
 import { ListingPhotos } from "./ListingPhotos";
@@ -288,6 +290,16 @@ export default function Home() {
           ),
         )}
       </nav>
+      <VoiceMitra
+        crops={crops}
+        markets={markets}
+        trade={() => navigate("Trade")}
+        search={(q) => {
+          setPanel("Market prices");
+          setPriceQuery(q);
+          void run(() => loadPrices(q));
+        }}
+      />
       <output aria-live="polite">{t(status)}</output>
       {error && (
         <p className="error" role="alert">
@@ -344,19 +356,30 @@ export default function Home() {
                 {p.commodity.name} · {p.market.name}
               </h3>
               <p>
-                {p.observation_date} · {p.variety || "Variety unavailable"} ·{" "}
+                {dateFor(locale, p.observation_date)} ·{" "}
+                {p.variety || "Variety unavailable"} ·{" "}
                 {p.grade || "Grade unavailable"}
               </p>
               <strong>
-                {t("Observed modal price")} {p.modal_price ?? "unavailable"}{" "}
+                {t("Observed modal price")}{" "}
+                {p.modal_price === null
+                  ? t("Unavailable")
+                  : numberFor(locale, p.modal_price)}{" "}
                 {p.currency}/{p.price_unit}
               </strong>
               <p>
-                {t("Minimum")} {p.min_price ?? "unavailable"} {t("· Maximum")}{" "}
-                {p.max_price ?? "unavailable"}
+                {t("Minimum")}{" "}
+                {p.min_price === null
+                  ? t("Unavailable")
+                  : numberFor(locale, p.min_price)}{" "}
+                {t("· Maximum")}{" "}
+                {p.max_price === null
+                  ? t("Unavailable")
+                  : numberFor(locale, p.max_price)}
               </p>
               <small>
-                {p.source} · {p.freshness} {t("· Retrieved")} {p.retrieved_at}
+                {p.source} · {t(p.freshness)} {t("· Retrieved")}{" "}
+                {dateFor(locale, p.retrieved_at)}
               </small>
               <Outlook row={p} markets={markets} />
             </article>
@@ -493,6 +516,50 @@ export default function Home() {
               </label>
               <button type="submit">{t("Save preference")} </button>
             </form>
+            <details>
+              <summary>{t("Privacy and support")}</summary>
+              <button
+                onClick={() =>
+                  void run(async () => {
+                    const data = await api("me/export");
+                    const u = URL.createObjectURL(
+                      new Blob([JSON.stringify(data, null, 2)], {
+                        type: "application/json",
+                      }),
+                    );
+                    const a = document.createElement("a");
+                    a.href = u;
+                    a.download = "mandimitra-account.json";
+                    a.click();
+                    setTimeout(() => URL.revokeObjectURL(u), 1000);
+                  })
+                }
+              >
+                Export my data
+              </button>
+              <form
+                onSubmit={(e) => {
+                  const d = values(e);
+                  if (confirm(t("Confirm this action?")))
+                    void run(async () => {
+                      await mutate("me/requests/" + d.kind, {
+                        resolution: d.reason,
+                      });
+                      window.alert("Request recorded for review");
+                    });
+                }}
+              >
+                <label>
+                  Account request
+                  <select name="kind">
+                    <option value="deletion">Deletion request</option>
+                    <option value="appeal">Appeal</option>
+                  </select>
+                </label>
+                <Input name="reason" label={t("Decision and reason")} />
+                <button type="submit">Submit request</button>
+              </form>
+            </details>
             <h2>{t("Notifications")} </h2>
             {notices.map((n) => (
               <article key={n.id}>
@@ -668,11 +735,12 @@ export default function Home() {
           {lots.map((l) => (
             <article key={l.id}>
               <h3>
-                {crop(l.commodity_id)} · {l.quantity} {l.quantity_unit}
+                {crop(l.commodity_id)} · {numberFor(locale, l.quantity)}{" "}
+                {l.quantity_unit}
               </h3>
               <p>
                 {l.public_location_label} {t("· Available")}{" "}
-                {l.availability_from} · {l.quality_notes}
+                {dateFor(locale, l.availability_from)} · {l.quality_notes}
               </p>
               <ListingPhotos id={l.id} />
               {profile?.role === "buyer" && (
@@ -719,7 +787,8 @@ export default function Home() {
               }}
             >
               <h2>
-                {t("Bid for")} {selected.quantity} {selected.quantity_unit}
+                {t("Bid for")} {numberFor(locale, selected.quantity)}{" "}
+                {selected.quantity_unit}
               </h2>
               <Input
                 name="offered_price"
@@ -751,10 +820,11 @@ export default function Home() {
           {mine.map((l) => (
             <article key={l.id}>
               <h3>
-                {crop(l.commodity_id)} · {l.status}
+                {crop(l.commodity_id)} · {t(l.status)}
               </h3>
               <p>
-                {l.quantity} {l.quantity_unit} · {l.public_location_label}
+                {numberFor(locale, l.quantity)} {l.quantity_unit} ·{" "}
+                {l.public_location_label}
               </p>
               <div className="actions">
                 {["draft", "published", "paused"].includes(l.status) && (
@@ -857,15 +927,16 @@ export default function Home() {
           {offers.map((o) => (
             <article key={o.id}>
               <h3>
-                {o.offered_price} INR/{o.price_unit} · {o.status}
+                {numberFor(locale, o.offered_price)} INR/{o.price_unit} ·{" "}
+                {t(o.status)}
               </h3>
               <p>
-                {o.quantity} {o.quantity_unit} · {o.terms} {t("· Valid until")}{" "}
-                {o.validity_until}
+                {numberFor(locale, o.quantity)} {o.quantity_unit} · {o.terms}{" "}
+                {t("· Valid until")} {dateFor(locale, o.validity_until)}
               </p>
               {o.estimated_net !== undefined && (
                 <p>
-                  {t("Estimated net ₹")} {o.estimated_net}{" "}
+                  {t("Estimated net ₹")} {numberFor(locale, o.estimated_net)}{" "}
                   {t("· Unknown costs excluded:")}{" "}
                   {o.excluded_unknown_costs?.join(", ") || "none declared"}
                 </p>

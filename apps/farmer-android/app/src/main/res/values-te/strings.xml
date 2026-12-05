@@ -48,4 +48,5 @@
 <string name="send">సందేశం పంపండి</string>
 <string name="market_name">మండీ పేరు</string>
 <string name="source_day">ధర నమోదు తేదీ (YYYY-MM-DD)</string>
+<string name="forecast_label">ధర అంచనా</string><string name="price_range">నమోదైన కనిష్ఠ–గరిష్ఠ ధర</string>
 </resources>
