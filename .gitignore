@@ -1,0 +1,16 @@
+.env
+.env.*
+!.env.example
+*.py[cod]
+__pycache__/
+.venv/
+node_modules/
+.next/
+.gradle/
+**/build/
+local.properties
+*.tsbuildinfo
+.ruff_cache/
+.mypy_cache/
+
+.kotlin/

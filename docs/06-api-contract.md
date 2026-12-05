@@ -1,6 +1,6 @@
 # 06 — Proposed API Contract
 
-**Status:** Design contract only. Routes and payloads must be implemented and versioned before they are treated as live interfaces.
+**Status:** Original design contract. Run the FastAPI application and inspect /openapi.json for the implemented routes and current payloads. [Requirement verification](14-verification.md) tracks integration and release evidence.
 
 ## 1. API conventions
 

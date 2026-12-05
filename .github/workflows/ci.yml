@@ -1,0 +1,71 @@
+name: Verify platform
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: pip install -r services/api/requirements.txt pgserver==0.1.4 ruff==0.12.10 mypy==1.17.1
+      - run: python -m ruff format --check services infra && python -m ruff check services infra
+      - run: python -m mypy --explicit-package-bases --ignore-missing-imports services infra
+      - run: python -m unittest discover -s services/api/tests -v
+      - run: docker build -f services/api/Dockerfile .
+      - name: Generate versioned contract
+        run: python -c "import json; from services.api.app.main import app; print(json.dumps(app.openapi(), indent=2))" > openapi-v1.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: openapi-v1
+          path: openapi-v1.json
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/buyer-web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/buyer-web/package-lock.json
+      - run: npm ci
+      - run: npm run build && npm run typecheck
+      - run: npm audit --omit=dev --audit-level=high
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - run: gradle -p apps/farmer-android :app:assembleDebug :app:lintDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: farmer-android-debug
+          path: apps/farmer-android/app/build/outputs/apk/debug/app-debug.apk
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: pip install -r services/api/requirements.txt pgserver==0.1.4 playwright
+      - run: npm ci && npm run build
+        working-directory: apps/buyer-web
+      - run: python apps/buyer-web/tests/smoke.py
+        env:
+          CHROMIUM_PATH: /usr/bin/google-chrome

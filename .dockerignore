@@ -1,0 +1,14 @@
+.git
+**/node_modules
+**/.next
+**/.gradle
+**/.kotlin
+**/build
+**/__pycache__
+.env
+.env.*
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+.venv

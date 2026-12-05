@@ -1,0 +1,52 @@
+<resources>
+    <string name="prices">మండీ ధరలు</string>
+    <string name="service">సేవ చిరునామా (HTTPS)</string>
+    <string name="query">పంట పేరు</string>
+    <string name="search">ధరలు వెతకండి</string>
+    <string name="voice">పంట పేరు చెప్పండి</string>
+    <string name="speak">చదివి వినిపించండి</string>
+    <string name="empty">సరిపోలే ధరలు లేవు</string>
+    <string name="failed">సేవకు కనెక్ట్ కాలేదు. చిరునామా తనిఖీ చేసి మళ్లీ ప్రయత్నించండి.</string>
+    <string name="loading">లోడ్ అవుతోంది…</string>
+    <string name="cached">ఆఫ్‌లైన్ · గతంలో పొందిన వివరాలు</string>
+    <string name="voice_fail">మాటల సేవ అందుబాటులో లేదు. పంట పేరు టైప్ చేయండి.</string>
+    <string name="trade">వ్యాపారం మరియు ఖాతా తెరవండి</string>
+    <string name="unavailable">అందుబాటులో లేదు</string>
+    <string name="forecast">అంచనా ఇంకా అందుబాటులో లేదు</string>
+    <string name="modal">మోడల్ ధర</string>
+    <string name="retrieved">సేకరించిన సమయం</string>
+    <string name="stale">పాత నమోదు</string>
+    <string name="current">ఇటీవలి నమోదు</string>
+
+    <string name="farm_workspace">రైతు ఖాతా</string>
+    <string name="email">ఈమెయిల్</string>
+    <string name="password">పాస్‌వర్డ్</string>
+    <string name="sign_in">ప్రవేశించండి</string>
+    <string name="sign_out">నిష్క్రమించండి</string>
+    <string name="enroll">రైతుగా నమోదు చేసుకోండి</string>
+    <string name="quantity">పంట పరిమాణం</string>
+    <string name="district">చూపించాల్సిన జిల్లా లేదా మార్కెట్</string>
+    <string name="available">అందుబాటు తేదీ (YYYY-MM-DD)</string>
+    <string name="notes">నాణ్యత వివరాలు</string>
+    <string name="save_local">ఈ పరికరంలో భద్రపరచండి</string>
+    <string name="save_remote">ఖాతాలో ముసాయిదాను భద్రపరచండి</string>
+    <string name="saved_local">ముసాయిదా ఈ పరికరంలో భద్రపరిచారు</string>
+    <string name="saved_remote">ముసాయిదా ఖాతాలో భద్రపరిచారు</string>
+    <string name="publish">పంటను ప్రకటించండి</string>
+    <string name="pause">ప్రకటన నిలిపివేయండి</string>
+    <string name="close">ప్రకటన ముగించండి</string>
+    <string name="offers">ఆఫర్లు పోల్చండి</string>
+    <string name="accept">ఆఫర్ అంగీకరించండి</string>
+    <string name="decline">ఆఫర్ తిరస్కరించండి</string>
+    <string name="net">తెలిసిన ఖర్చులు తీసిన తర్వాత అంచనా మొత్తం</string>
+    <string name="confirm_change">ఈ మార్పును నిర్ధారిస్తారా?</string>
+    <string name="confirm">నిర్ధారించండి</string>
+    <string name="operation_failed">అభ్యర్థన విఫలమైంది. కనెక్షన్ మరియు ఖాతా తనిఖీ చేయండి.</string>
+<string name="offer_update">ఆఫర్ సమాచారం</string>
+<string name="chat">సంభాషణలు</string>
+<string name="no_chat">ఇంకా సంభాషణలు లేవు</string>
+<string name="send">సందేశం పంపండి</string>
+<string name="market_name">మండీ పేరు</string>
+<string name="source_day">ధర నమోదు తేదీ (YYYY-MM-DD)</string>
+<string name="forecast_label">ధర అంచనా</string><string name="price_range">నమోదైన కనిష్ఠ–గరిష్ఠ ధర</string>
+</resources>

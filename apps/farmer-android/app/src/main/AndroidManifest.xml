@@ -1,0 +1,9 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+ <uses-permission android:name="android.permission.INTERNET"/>
+ <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+ <queries><intent><action android:name="android.speech.tts.engine.TTS_SERVICE"/></intent></queries>
+ <application android:icon="@drawable/mandi_leaf" android:dataExtractionRules="@xml/private_data" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:label="MandiMitra" android:usesCleartextTraffic="false" android:allowBackup="false" android:fullBackupContent="false">
+  <service android:name=".PushService" android:exported="false"><intent-filter><action android:name="com.google.firebase.MESSAGING_EVENT"/></intent-filter></service>
+  <activity android:name=".MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>
+ </application>
+</manifest>

@@ -1,0 +1,36 @@
+name: Ingest approved pilot prices
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 18 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: approved-price-feed
+  cancel-in-progress: false
+jobs:
+  ingest:
+    if: vars.ENABLE_DAILY_OGD == 'true'
+    runs-on: ubuntu-latest
+    environment: pilot-data
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r services/api/requirements.txt
+      - name: Import reviewed source
+        env:
+          MANIFEST: ${{ secrets.OGD_REVIEWED_MANIFEST }}
+          OGD_API_KEY: ${{ secrets.OGD_API_KEY }}
+          INGEST_DATABASE_URL: ${{ secrets.INGEST_DATABASE_URL }}
+        run: |
+          python - <<'PY'
+          import json, os
+          from services.ingestion.fetch_ogd import fetch
+          result = fetch(json.loads(os.environ['MANIFEST']), os.environ['INGEST_DATABASE_URL'], os.environ['OGD_API_KEY'])
+          print(result)
+          if result['status'] != 'succeeded':
+              raise SystemExit('Review partial ingestion')
+          PY

@@ -1,0 +1,111 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #f5f4e9;
+  color: #172f24;
+  font:
+    17px system-ui,
+    sans-serif;
+}
+header {
+  padding: 18px max(5vw, 20px);
+  background: #153d31;
+  color: white;
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+}
+header b {
+  font:
+    700 1.75rem Georgia,
+    serif;
+}
+main {
+  max-width: 980px;
+  margin: auto;
+  padding: 1.5rem;
+}
+h1,
+h2 {
+  font-family: Georgia, serif;
+}
+h1 {
+  font-size: clamp(2rem, 6vw, 3.6rem);
+  margin: 0.6em 0;
+}
+nav,
+.actions,
+form {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 0.8rem;
+}
+nav {
+  border-bottom: 1px solid #9cae9f;
+  padding-bottom: 1rem;
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  min-height: 44px;
+  border: 1px solid #839789;
+  border-radius: 0.4rem;
+  padding: 0.55rem 0.8rem;
+  max-width: 100%;
+}
+input,
+select,
+textarea {
+  background: white;
+  color: #182d24;
+}
+button {
+  cursor: pointer;
+  background: #fff;
+  color: #153d31;
+  font-weight: 600;
+}
+button[aria-current],
+button[type="submit"] {
+  background: #205a42;
+  color: white;
+}
+label {
+  display: grid;
+  gap: 0.3rem;
+}
+article,
+fieldset {
+  margin: 1rem 0;
+  padding: 1rem;
+  background: white;
+  border: 1px solid #ccd5c9;
+  border-radius: 0.6rem;
+}
+article h3 {
+  margin: 0;
+}
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 3px solid #9d500e;
+  outline-offset: 2px;
+}
+output {
+  display: block;
+  margin: 0.8rem 0;
+}
+small {
+  display: block;
+}
+.error {
+  color: #832e14;
+}
+ul {
+  padding-left: 1.3rem;
+}
