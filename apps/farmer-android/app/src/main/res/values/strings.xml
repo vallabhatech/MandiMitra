@@ -1,0 +1,45 @@
+<resources>
+    <string name="prices">Observed mandi prices</string>
+    <string name="service">Service URL (HTTPS)</string>
+    <string name="query">Crop name</string>
+    <string name="search">Find prices</string>
+    <string name="voice">Dictate crop name</string>
+    <string name="speak">Read aloud</string>
+    <string name="empty">No matching observations</string>
+    <string name="failed">Could not connect. Check the service URL and retry.</string>
+    <string name="loading">Loading…</string>
+    <string name="cached">Offline · previously retrieved results</string>
+    <string name="voice_fail">Speech unavailable. Type the crop name.</string>
+    <string name="trade">Open trade and account</string>
+    <string name="unavailable">Unavailable</string>
+    <string name="forecast">Forecast unavailable pending evaluation</string>
+    <string name="modal">Modal price</string>
+    <string name="retrieved">Retrieved</string>
+    <string name="stale">Older observation</string>
+    <string name="current">Recent observation</string>
+
+    <string name="farm_workspace">Farmer workspace</string>
+    <string name="email">Email</string>
+    <string name="password">Password</string>
+    <string name="sign_in">Sign in</string>
+    <string name="sign_out">Sign out</string>
+    <string name="enroll">Register as a farmer</string>
+    <string name="quantity">Lot quantity</string>
+    <string name="district">Public district or market</string>
+    <string name="available">Available from (YYYY-MM-DD)</string>
+    <string name="notes">Quality notes</string>
+    <string name="save_local">Save on this device</string>
+    <string name="save_remote">Save draft to account</string>
+    <string name="saved_local">Draft saved on this device only</string>
+    <string name="saved_remote">Draft saved to your account</string>
+    <string name="publish">Publish lot</string>
+    <string name="pause">Pause listing</string>
+    <string name="close">Close listing</string>
+    <string name="offers">Compare offers</string>
+    <string name="accept">Accept offer</string>
+    <string name="decline">Decline offer</string>
+    <string name="net">Estimated net after known costs</string>
+    <string name="confirm_change">Confirm this change to your listing or offer?</string>
+    <string name="confirm">Confirm</string>
+    <string name="operation_failed">Request failed. Check your connection, account and service address.</string>
+</resources>

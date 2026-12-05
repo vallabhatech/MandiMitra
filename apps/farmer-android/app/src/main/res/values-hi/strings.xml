@@ -1,0 +1,45 @@
+<resources>
+    <string name="prices">मंडी के दर्ज भाव</string>
+    <string name="service">सेवा का पता (HTTPS)</string>
+    <string name="query">फसल का नाम</string>
+    <string name="search">भाव खोजें</string>
+    <string name="voice">फसल का नाम बोलें</string>
+    <string name="speak">सुनें</string>
+    <string name="empty">मिलते हुए भाव उपलब्ध नहीं हैं</string>
+    <string name="failed">सेवा से संपर्क नहीं हुआ। पता जाँचकर फिर प्रयास करें।</string>
+    <string name="loading">लोड हो रहा है…</string>
+    <string name="cached">ऑफ़लाइन · पहले प्राप्त परिणाम</string>
+    <string name="voice_fail">वाणी सेवा उपलब्ध नहीं है। फसल का नाम लिखें।</string>
+    <string name="trade">व्यापार और खाता खोलें</string>
+    <string name="unavailable">अनुपलब्ध</string>
+    <string name="forecast">मूल्यांकन तक पूर्वानुमान अनुपलब्ध</string>
+    <string name="modal">प्रचलित भाव</string>
+    <string name="retrieved">प्राप्ति समय</string>
+    <string name="stale">पुरानी प्रविष्टि</string>
+    <string name="current">हाल की प्रविष्टि</string>
+
+    <string name="farm_workspace">किसान कार्यक्षेत्र</string>
+    <string name="email">ईमेल</string>
+    <string name="password">पासवर्ड</string>
+    <string name="sign_in">साइन इन करें</string>
+    <string name="sign_out">साइन आउट करें</string>
+    <string name="enroll">किसान के रूप में पंजीकरण</string>
+    <string name="quantity">उपज की मात्रा</string>
+    <string name="district">सार्वजनिक जिला या मंडी</string>
+    <string name="available">उपलब्धता की तारीख (YYYY-MM-DD)</string>
+    <string name="notes">गुणवत्ता विवरण</string>
+    <string name="save_local">इस डिवाइस पर सहेजें</string>
+    <string name="save_remote">खाते में मसौदा सहेजें</string>
+    <string name="saved_local">मसौदा केवल इस डिवाइस पर सहेजा गया</string>
+    <string name="saved_remote">मसौदा खाते में सहेजा गया</string>
+    <string name="publish">उपज प्रकाशित करें</string>
+    <string name="pause">सूची रोकें</string>
+    <string name="close">सूची बंद करें</string>
+    <string name="offers">प्रस्तावों की तुलना</string>
+    <string name="accept">प्रस्ताव स्वीकार करें</string>
+    <string name="decline">प्रस्ताव अस्वीकार करें</string>
+    <string name="net">ज्ञात लागत घटाकर अनुमानित राशि</string>
+    <string name="confirm_change">क्या आप इस बदलाव की पुष्टि करते हैं?</string>
+    <string name="confirm">पुष्टि करें</string>
+    <string name="operation_failed">अनुरोध विफल। कनेक्शन और खाता जाँचें।</string>
+</resources>
