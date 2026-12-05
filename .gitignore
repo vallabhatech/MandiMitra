@@ -12,3 +12,5 @@ local.properties
 *.tsbuildinfo
 .ruff_cache/
 .mypy_cache/
+
+.kotlin/

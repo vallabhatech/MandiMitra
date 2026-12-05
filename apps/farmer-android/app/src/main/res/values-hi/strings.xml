@@ -42,4 +42,10 @@
     <string name="confirm_change">क्या आप इस बदलाव की पुष्टि करते हैं?</string>
     <string name="confirm">पुष्टि करें</string>
     <string name="operation_failed">अनुरोध विफल। कनेक्शन और खाता जाँचें।</string>
+<string name="offer_update">प्रस्ताव की सूचना</string>
+<string name="chat">बातचीत</string>
+<string name="no_chat">अभी कोई बातचीत नहीं है</string>
+<string name="send">संदेश भेजें</string>
+<string name="market_name">मंडी का नाम</string>
+<string name="source_day">भाव की तारीख (YYYY-MM-DD)</string>
 </resources>

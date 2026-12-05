@@ -42,4 +42,10 @@
     <string name="confirm_change">ఈ మార్పును నిర్ధారిస్తారా?</string>
     <string name="confirm">నిర్ధారించండి</string>
     <string name="operation_failed">అభ్యర్థన విఫలమైంది. కనెక్షన్ మరియు ఖాతా తనిఖీ చేయండి.</string>
+<string name="offer_update">ఆఫర్ సమాచారం</string>
+<string name="chat">సంభాషణలు</string>
+<string name="no_chat">ఇంకా సంభాషణలు లేవు</string>
+<string name="send">సందేశం పంపండి</string>
+<string name="market_name">మండీ పేరు</string>
+<string name="source_day">ధర నమోదు తేదీ (YYYY-MM-DD)</string>
 </resources>

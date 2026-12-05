@@ -4,7 +4,15 @@ from decimal import Decimal
 from typing import Annotated
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from .core import identity, transaction, one, locked, replay, require
-from .models import Listing, EditListing, Bid
+from .models import (
+    Listing,
+    EditListing,
+    Bid,
+    BidOutput,
+    LotOutput,
+    ComparisonOutput,
+    ListingPage,
+)
 
 router = APIRouter()
 DB = Depends(transaction, scope="function")
@@ -27,7 +35,7 @@ def insert(db, table, fields):
     return one(db.execute(query, list(fields.values())))
 
 
-@router.post("/listings", status_code=201)
+@router.post("/listings", status_code=201, response_model=LotOutput)
 def create(data: Listing, request: Request, key: Key = None, db=DB, user=USER):
     require(user, "farmer")
     return replay(
@@ -40,7 +48,7 @@ def create(data: Listing, request: Request, key: Key = None, db=DB, user=USER):
     )
 
 
-@router.get("/listings")
+@router.get("/listings", response_model=ListingPage)
 def discover(
     commodity_id: UUID | None = None,
     location: str = Query("", max_length=120),
@@ -68,16 +76,18 @@ def discover(
     ).fetchall()
     return {
         "data": rows[:limit],
-        "page": {"next_cursor": rows[limit - 1]["id"] if len(rows) > limit else None},
+        "page": {
+            "next_cursor": str(rows[limit - 1]["id"]) if len(rows) > limit else None
+        },
     }
 
 
-@router.get("/listings/{listing_id}")
+@router.get("/listings/{listing_id}", response_model=LotOutput)
 def detail(listing_id: UUID, db=DB):
     return one(db.execute(f"SELECT {public} FROM listings WHERE id=%s", (listing_id,)))
 
 
-@router.get("/me/listings")
+@router.get("/me/listings", response_model=list[LotOutput])
 def mine(db=DB, user=USER):
     require(user, "farmer")
     return db.execute(
@@ -95,7 +105,7 @@ def owned(db, user, listing_id):
     )
 
 
-@router.patch("/listings/{listing_id}")
+@router.patch("/listings/{listing_id}", response_model=LotOutput)
 def edit(listing_id: UUID, data: EditListing, db=DB, user=USER):
     row = owned(db, user, listing_id)
     if (
@@ -135,17 +145,17 @@ def transition(db, user, listing_id, allowed, target):
     )
 
 
-@router.post("/listings/{listing_id}/publish")
+@router.post("/listings/{listing_id}/publish", response_model=LotOutput)
 def publish(listing_id: UUID, db=DB, user=USER):
     return transition(db, user, listing_id, ("draft", "paused"), "published")
 
 
-@router.post("/listings/{listing_id}/pause")
+@router.post("/listings/{listing_id}/pause", response_model=LotOutput)
 def pause(listing_id: UUID, db=DB, user=USER):
     return transition(db, user, listing_id, ("published",), "paused")
 
 
-@router.post("/listings/{listing_id}/close")
+@router.post("/listings/{listing_id}/close", response_model=LotOutput)
 def close(listing_id: UUID, db=DB, user=USER):
     return transition(
         db, user, listing_id, ("draft", "published", "paused", "awarded"), "closed"
@@ -164,7 +174,7 @@ def validate_bid(data, lot):
         raise HTTPException(422, "This lot requires an offer for the full quantity")
 
 
-@router.post("/listings/{listing_id}/bids", status_code=201)
+@router.post("/listings/{listing_id}/bids", status_code=201, response_model=BidOutput)
 def submit(
     listing_id: UUID, data: Bid, request: Request, key: Key = None, db=DB, user=USER
 ):
@@ -196,7 +206,7 @@ def visible_status(row):
     return row
 
 
-@router.get("/me/bids")
+@router.get("/me/bids", response_model=list[BidOutput])
 def own_bids(db=DB, user=USER):
     require(user, "buyer")
     return [
@@ -207,7 +217,7 @@ def own_bids(db=DB, user=USER):
     ]
 
 
-@router.get("/listings/{listing_id}/bids")
+@router.get("/listings/{listing_id}/bids", response_model=list[BidOutput])
 def inbox(listing_id: UUID, db=DB, user=USER):
     require(user, "farmer")
     one(
@@ -225,10 +235,16 @@ def inbox(listing_id: UUID, db=DB, user=USER):
     ]
 
 
-@router.get("/listings/{listing_id}/offer-comparison")
+@router.get(
+    "/listings/{listing_id}/offer-comparison", response_model=list[ComparisonOutput]
+)
 def compare(listing_id: UUID, db=DB, user=USER):
     rows = inbox(listing_id, db, user)
     for row in rows:
+        row["buyer_verification"] = db.execute(
+            "SELECT check_label,reviewer_label,reviewed_at FROM verifications WHERE user_id=%s",
+            (row["buyer_id"],),
+        ).fetchone()
         gross = (
             row["offered_price"]
             * row["quantity"]
@@ -267,7 +283,7 @@ def settle_others(db, listing_id):
     )
 
 
-@router.post("/bids/{bid_id}/accept")
+@router.post("/bids/{bid_id}/accept", response_model=BidOutput)
 def accept(bid_id: UUID, db=DB, user=USER):
     bid = active_bid(db, user, bid_id, False)
     if not db.execute(
@@ -285,7 +301,7 @@ def accept(bid_id: UUID, db=DB, user=USER):
     return result
 
 
-@router.post("/bids/{bid_id}/decline")
+@router.post("/bids/{bid_id}/decline", response_model=BidOutput)
 def decline(bid_id: UUID, db=DB, user=USER):
     active_bid(db, user, bid_id, False)
     return one(
@@ -295,7 +311,7 @@ def decline(bid_id: UUID, db=DB, user=USER):
     )
 
 
-@router.post("/bids/{bid_id}/withdraw")
+@router.post("/bids/{bid_id}/withdraw", response_model=BidOutput)
 def withdraw(bid_id: UUID, db=DB, user=USER):
     active_bid(db, user, bid_id, True)
     return one(
@@ -305,7 +321,7 @@ def withdraw(bid_id: UUID, db=DB, user=USER):
     )
 
 
-@router.patch("/bids/{bid_id}")
+@router.patch("/bids/{bid_id}", response_model=BidOutput)
 def revise(bid_id: UUID, data: Bid, db=DB, user=USER):
     bid = active_bid(db, user, bid_id, True)
     lot = one(db.execute("SELECT * FROM listings WHERE id=%s", (bid["listing_id"],)))
@@ -320,7 +336,8 @@ def revise(bid_id: UUID, data: Bid, db=DB, user=USER):
         )
     )
 
-@router.get('/bids/{bid_id}')
-def bid_detail(bid_id:UUID,db=DB,user=USER):
+
+@router.get("/bids/{bid_id}", response_model=BidOutput)
+def bid_detail(bid_id: UUID, db=DB, user=USER):
     require(user)
-    return visible_status(one(db.execute('SELECT * FROM bids WHERE id=%s',(bid_id,))))
+    return visible_status(one(db.execute("SELECT * FROM bids WHERE id=%s", (bid_id,))))

@@ -160,10 +160,36 @@ def photo(mid: UUID, db=DB):
         raise HTTPException(503, "Photo unavailable") from None
     return Response(result.content, media_type="image/jpeg")
 
-@router.post('/admin/listings/{listing_id}/release')
-def release(listing_id:UUID,data:Resolution,db=DB,user=USER):
-    require(user,'admin')
-    locked(db,listing_id)
-    lot=one(db.execute('UPDATE listings SET moderation_hold=false,version=version+1 WHERE id=%s AND moderation_hold RETURNING id,status',(listing_id,)))
-    insert(db,'moderation',dict(actor_id=user.id,listing_id=listing_id,reason=data.resolution))
+
+@router.post("/admin/listings/{listing_id}/release")
+def release(listing_id: UUID, data: Resolution, db=DB, user=USER):
+    require(user, "admin")
+    locked(db, listing_id)
+    lot = one(
+        db.execute(
+            "UPDATE listings SET moderation_hold=false,version=version+1 WHERE id=%s AND moderation_hold RETURNING id,status",
+            (listing_id,),
+        )
+    )
+    insert(
+        db,
+        "moderation",
+        dict(actor_id=user.id, listing_id=listing_id, reason=data.resolution),
+    )
     return lot
+
+
+class Verification(Model):
+    check_label: str = Field(min_length=1, max_length=120)
+    reviewer_label: str = Field(min_length=1, max_length=120)
+
+
+@router.put("/admin/accounts/{uid}/verification")
+def verify(uid: UUID, data: Verification, db=DB, user=USER):
+    require(user, "admin")
+    return one(
+        db.execute(
+            "INSERT INTO verifications(user_id,check_label,reviewer_label,reviewed_by) VALUES(%s,%s,%s,%s) ON CONFLICT(user_id) DO UPDATE SET check_label=excluded.check_label,reviewer_label=excluded.reviewer_label,reviewed_by=excluded.reviewed_by,reviewed_at=now() RETURNING user_id,check_label,reviewer_label,reviewed_at",
+            (uid, data.check_label, data.reviewer_label, user.id),
+        )
+    )

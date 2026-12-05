@@ -1,5 +1,6 @@
 """Request-scoped identity and transaction. No client has database credentials."""
 
+from decimal import Decimal
 import hashlib
 import json
 import os
@@ -134,6 +135,6 @@ def replay(db, user, request: Request, key: UUID | None, payload, operation):
     result = operation()
     db.execute(
         "UPDATE requests SET result=%s WHERE actor_id=%s AND key=%s",
-        (Jsonb(jsonable_encoder(result)), user.id, key),
+        (Jsonb(jsonable_encoder(result, custom_encoder={Decimal: str})), user.id, key),
     )
     return result

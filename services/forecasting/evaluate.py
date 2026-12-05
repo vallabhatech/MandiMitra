@@ -51,10 +51,9 @@ def evaluate(rows, holdout_start, horizons=(1, 3, 7)):
                 )
                 for model, pred in preds.items():
                     calibration = [
-                        error
+                        abs(history[d] - p)
                         for d, p in residuals[model]
                         if d in history and d < holdout_start
-                        for error in [abs(history[d] - p)]
                     ]
                     radius = (
                         sorted(calibration)[
@@ -88,6 +87,19 @@ def evaluate(rows, holdout_start, horizons=(1, 3, 7)):
                             for y, p, _ in values
                         ),
                         interval_count=len(calibrated),
+                        p90_abs_error=sorted(errors)[math.ceil(0.9 * len(errors)) - 1],
+                        pinball_05=mean(
+                            max(0.05 * (y - max(0, p - r)), -0.95 * (y - max(0, p - r)))
+                            for y, p, r in calibrated
+                        )
+                        if calibrated
+                        else None,
+                        pinball_95=mean(
+                            max(0.95 * (y - p - r), -0.05 * (y - p - r))
+                            for y, p, r in calibrated
+                        )
+                        if calibrated
+                        else None,
                         coverage=mean(abs(y - p) <= r for y, p, r in calibrated)
                         if calibrated
                         else None,

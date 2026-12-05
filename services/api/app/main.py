@@ -1,4 +1,7 @@
 import os
+import logging
+import time
+import json
 from uuid import uuid4
 import psycopg
 from fastapi import FastAPI, Request
@@ -46,12 +49,25 @@ def error(request, status, message):
 @app.middleware("http")
 async def request_context(request: Request, call_next):
     request.state.request_id = str(uuid4())
+    start = time.monotonic()
     try:
         response = await call_next(request)
     except Exception:
         response = error(request, 500, "Request failed")
     response.headers["X-Request-ID"] = request.state.request_id
     response.headers["Cache-Control"] = "no-store"
+    route = request.scope.get("route")
+    logging.getLogger("uvicorn.error").info(
+        json.dumps(
+            {
+                "request_id": request.state.request_id,
+                "method": request.method,
+                "route": getattr(route, "path", "unmatched"),
+                "http_status": response.status_code,
+                "duration_ms": round((time.monotonic() - start) * 1000, 2),
+            }
+        )
+    )
     return response
 
 

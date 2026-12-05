@@ -156,3 +156,29 @@ def enroll(data: Enrollment, db=DB, user=USER):
         raise HTTPException(409, "Account already enrolled")
     db.execute("INSERT INTO enrollments VALUES(%s,%s)", (user.id, data.role))
     return {"role": data.role}
+
+
+@router.get("/me/export")
+def export_account(db=DB, user=USER):
+    require(user)
+    return {
+        "profile": me(db, user),
+        "listings": db.execute(
+            "SELECT * FROM listings WHERE seller_id=%s", (user.id,)
+        ).fetchall(),
+        "bids": db.execute(
+            "SELECT * FROM bids WHERE buyer_id=%s", (user.id,)
+        ).fetchall(),
+        "messages": db.execute(
+            "SELECT * FROM messages WHERE sender_id=%s", (user.id,)
+        ).fetchall(),
+        "reports": db.execute(
+            "SELECT * FROM reports WHERE reporter_id=%s", (user.id,)
+        ).fetchall(),
+    }
+
+
+@router.get("/admin/operations")
+def operations(db=DB, user=USER):
+    require(user, "admin")
+    return one(db.execute("SELECT operations_summary() AS summary"))["summary"]

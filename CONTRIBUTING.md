@@ -1,6 +1,6 @@
 # Contributing to MandiMitra
 
-Thanks for helping improve MandiMitra. The project is currently a planning repository; implementation contributions should follow the requirements, architecture and safety rules documented in the docs folder.
+Thanks for helping improve MandiMitra. Implementation contributions should follow the requirements, architecture and safety rules documented in the docs folder.
 
 ## 1. Before contributing
 

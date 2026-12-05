@@ -42,4 +42,10 @@
     <string name="confirm_change">Confirm this change to your listing or offer?</string>
     <string name="confirm">Confirm</string>
     <string name="operation_failed">Request failed. Check your connection, account and service address.</string>
+<string name="offer_update">Offer update</string>
+<string name="chat">Conversations</string>
+<string name="no_chat">No conversations yet</string>
+<string name="send">Send message</string>
+<string name="market_name">Market name</string>
+<string name="source_day">Observation date (YYYY-MM-DD)</string>
 </resources>

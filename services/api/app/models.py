@@ -71,3 +71,36 @@ class Resolution(Model):
 
 class Enrollment(Model):
     role: Literal["farmer", "buyer"]
+
+
+class LotOutput(Listing):
+    id: UUID
+    status: str
+    version: int
+    # Read projection intentionally excludes owner identity and internal moderation fields.
+    model_config = ConfigDict(extra="ignore")
+
+
+class BidOutput(Bid):
+    id: UUID
+    listing_id: UUID
+    buyer_id: UUID
+    status: str
+    created_at: AwareDatetime
+    model_config = ConfigDict(extra="ignore")
+
+
+class ComparisonOutput(BidOutput):
+    gross: Decimal
+    estimated_net: Decimal
+    excluded_unknown_costs: list[str]
+    buyer_verification: dict | None
+
+
+class CursorPage(Model):
+    next_cursor: str | None
+
+
+class ListingPage(Model):
+    data: list[LotOutput]
+    page: CursorPage

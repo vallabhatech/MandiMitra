@@ -1,5 +1,8 @@
+import { useLanguage } from "../lib/language";
 import type { Observation } from "../lib/api";
 export function MarketHistory({ rows }: { rows: Observation[] }) {
+  const { t, locale, setLocale } = useLanguage();
+
   const groups = new Map<string, Observation[]>();
   for (const r of rows) {
     const key = JSON.stringify([
@@ -34,8 +37,8 @@ export function MarketHistory({ rows }: { rows: Observation[] }) {
         return (
           <figure key={key}>
             <figcaption>
-              {row.commodity.name} · {row.market.name} · Observed modal price (
-              {unit})
+              {row.commodity.name} · {row.market.name}{" "}
+              {t("· Observed modal price (")} {unit})
             </figcaption>
             <svg
               viewBox="0 0 420 120"

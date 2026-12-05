@@ -1,5 +1,10 @@
 "use client";
+import { useLanguage } from "../lib/language";
 import { FormEvent, useEffect, useState } from "react";
+import { Operations } from "./Operations";
+import { Privacy } from "./Privacy";
+import { ListingPhotos } from "./ListingPhotos";
+import { Outlook } from "./Outlook";
 import { MarketHistory } from "./MarketHistory";
 import { api, auth, Ref, Observation, Lot, Offer } from "../lib/api";
 type Panel = "Market prices" | "Trade" | "Messages" | "Account";
@@ -39,6 +44,8 @@ function Input({
   type?: string;
   required?: boolean;
 }) {
+  const { t } = useLanguage();
+
   return (
     <label>
       {label}
@@ -62,11 +69,13 @@ function References({
   rows: Ref[];
   optional?: boolean;
 }) {
+  const { t } = useLanguage();
+
   return (
     <label>
       {label}
       <select name={name} required={!optional}>
-        <option value="">{optional ? "All" : "Choose"}</option>
+        <option value="">{optional ? t("All") : t("Choose")}</option>
         {rows.map((r) => (
           <option key={r.id} value={r.id}>
             {r.name}
@@ -77,9 +86,11 @@ function References({
   );
 }
 function Unit({ name }: { name: string }) {
+  const { t } = useLanguage();
+
   return (
     <label>
-      Unit
+      {t("Unit")}{" "}
       <select name={name}>
         <option>kg</option>
         <option>quintal</option>
@@ -88,6 +99,8 @@ function Unit({ name }: { name: string }) {
   );
 }
 export default function Home() {
+  const { t, locale, setLocale } = useLanguage();
+
   const [panel, setPanel] = useState<Panel>("Market prices"),
     [status, setStatus] = useState("Loading…"),
     [error, setError] = useState(""),
@@ -111,6 +124,9 @@ export default function Home() {
         resolution: string | null;
       }[]
     >([]);
+  const [factor, setFactor] = useState("");
+  const [lastSearch, setLastSearch] = useState("");
+  const [saved, setSaved] = useState<string[]>([]);
   const [priceQuery, setPriceQuery] = useState(""),
     [next, setNext] = useState<string | null>(null);
   async function run(fn: () => Promise<void>) {
@@ -134,8 +150,35 @@ export default function Home() {
   }
   async function refresh() {
     const session = (await auth?.auth.getSession())?.data.session;
+    if (session && auth) {
+      const factors = await auth.auth.mfa.listFactors();
+      if (factors.error) throw new Error("Cannot verify account factors");
+      const totp = factors.data.totp[0];
+      if (totp) {
+        const assurance = await auth.auth.mfa.getAuthenticatorAssuranceLevel();
+        if (assurance.data?.currentLevel !== "aal2") {
+          setFactor(totp.id);
+          setPanel("Account");
+          setProfile(null);
+          return;
+        }
+      }
+    }
+    setFactor("");
     const who = session ? await api<Profile>("me") : null;
     setProfile(who);
+    const stored = session
+      ? localStorage.getItem("mandi-searches-" + session.user.id)
+      : null;
+    setSaved(stored ? JSON.parse(stored) : []);
+
+    const linkedOffer = new URLSearchParams(window.location.search).get(
+      "offer",
+    );
+    if (linkedOffer && !who) {
+      setPanel("Account");
+    }
+
     const [c, m, l] = await Promise.all([
       api<Ref[]>("commodities"),
       api<Ref[]>("markets"),
@@ -149,6 +192,12 @@ export default function Home() {
     setChats(who ? await api<Chat[]>("conversations") : []);
     setNotices(who ? await api<Notice[]>("me/notifications") : []);
     setCases(who?.role === "admin" ? await api("admin/reports") : []);
+    if (linkedOffer && who) {
+      const b = await api<Offer>("bids/" + encodeURIComponent(linkedOffer));
+      setPanel("Trade");
+      setOffers([b]);
+      window.history.replaceState(null, "", window.location.pathname);
+    }
   }
   useEffect(() => {
     void run(async () => {
@@ -214,24 +263,35 @@ export default function Home() {
   };
   return (
     <>
-      <h1>{panel}</h1>
-      <nav aria-label="Workspace">
+      <h1>{t(panel)}</h1>
+      <label>
+        English / తెలుగు / हिन्दी
+        <select
+          value={locale}
+          onChange={(e) => setLocale(e.target.value as "en" | "te" | "hi")}
+        >
+          <option value="en">English</option>
+          <option value="te">తెలుగు</option>
+          <option value="hi">हिन्दी</option>
+        </select>
+      </label>
+      <nav aria-label={t("Workspace")}>
         {(["Market prices", "Trade", "Messages", "Account"] as Panel[]).map(
           (p) => (
             <button
-              key={p}
+              key={t(p)}
               aria-current={panel === p ? "page" : undefined}
               onClick={() => navigate(p)}
             >
-              {p}
+              {t(p)}
             </button>
           ),
         )}
       </nav>
-      <output aria-live="polite">{status}</output>
+      <output aria-live="polite">{t(status)}</output>
       {error && (
         <p className="error" role="alert">
-          {error}{" "}
+          {t(error)}{" "}
           <button
             onClick={() =>
               void run(async () => {
@@ -240,7 +300,7 @@ export default function Home() {
               })
             }
           >
-            Retry
+            {t("Retry")}{" "}
           </button>
         </p>
       )}
@@ -257,22 +317,26 @@ export default function Home() {
           >
             <References
               name="commodity_id"
-              label="Crop"
+              label={t("Crop")}
               rows={crops}
               optional
             />
             <References
               name="market_id"
-              label="Mandi"
+              label={t("Mandi")}
               rows={markets}
               optional
             />
-            <Input name="from" label="From" type="date" required={false} />
-            <Input name="to" label="To" type="date" required={false} />
-            <button type="submit">Find observed prices</button>
+            <Input name="state" label={t("State")} required={false} />
+            <Input name="district" label={t("District")} required={false} />
+            <Input name="variety" label={t("Variety")} required={false} />
+            <Input name="grade" label={t("Grade")} required={false} />
+            <Input name="from" label={t("From")} type="date" required={false} />
+            <Input name="to" label={t("To")} type="date" required={false} />
+            <button type="submit">{t("Find observed prices")} </button>
           </form>
           {!status && !prices.length && (
-            <p>No observations match these filters.</p>
+            <p>{t("No observations match these filters.")} </p>
           )}
           {prices.map((p) => (
             <article key={p.observation_id}>
@@ -284,16 +348,17 @@ export default function Home() {
                 {p.grade || "Grade unavailable"}
               </p>
               <strong>
-                Observed modal price {p.modal_price ?? "unavailable"}{" "}
+                {t("Observed modal price")} {p.modal_price ?? "unavailable"}{" "}
                 {p.currency}/{p.price_unit}
               </strong>
               <p>
-                Minimum {p.min_price ?? "unavailable"} · Maximum{" "}
+                {t("Minimum")} {p.min_price ?? "unavailable"} {t("· Maximum")}{" "}
                 {p.max_price ?? "unavailable"}
               </p>
               <small>
-                {p.source} · {p.freshness} · Retrieved {p.retrieved_at}
+                {p.source} · {p.freshness} {t("· Retrieved")} {p.retrieved_at}
               </small>
+              <Outlook row={p} markets={markets} />
             </article>
           ))}
           {next && (
@@ -307,32 +372,52 @@ export default function Home() {
                 )
               }
             >
-              Earlier observations
+              {t("Earlier observations")}{" "}
             </button>
           )}
           <MarketHistory rows={prices} />
-          <p>Price outlook unavailable until a model passes evaluation.</p>
         </>
       )}
-      {panel === "Account" &&
+      {factor && panel === "Account" && (
+        <form
+          onSubmit={(e) => {
+            const d = values(e);
+            void run(async () => {
+              const r = await auth!.auth.mfa.challengeAndVerify({
+                factorId: factor,
+                code: d.code,
+              });
+              if (r.error) throw new Error("Verification failed");
+              await refresh();
+            });
+          }}
+        >
+          <Input name="code" label="Authenticator code" />
+          <button type="submit">Verify sign-in</button>
+        </form>
+      )}
+      {!factor &&
+        panel === "Account" &&
         (!profile ? (
           <form onSubmit={authForm}>
-            <Input name="email" label="Email" type="email" />
+            <Input name="email" label={t("Email")} type="email" />
             <Input
               name="password"
-              label="Password"
+              label={t("Password")}
               type="password"
               required={false}
             />
             <button type="submit" value="login">
-              Sign in
+              {t("Sign in")}{" "}
             </button>
-            <button value="register">Register</button>
-            <button value="recover">Recover account</button>
+            <button value="register">{t("Register")} </button>
+            <button value="recover">{t("Recover account")} </button>
           </form>
         ) : (
           <>
-            <p>Account role · {profile.role}</p>
+            <p>
+              {t("Account role ·")} {profile.role}
+            </p>
             {profile.role === "member" && (
               <form
                 onSubmit={(e) => {
@@ -341,13 +426,13 @@ export default function Home() {
                 }}
               >
                 <label>
-                  Choose your role
+                  {t("Choose your role")}{" "}
                   <select name="role">
-                    <option>farmer</option>
-                    <option>buyer</option>
+                    <option value="farmer">{t("farmer")}</option>
+                    <option value="buyer">{t("buyer")}</option>
                   </select>
                 </label>
-                <button type="submit">Confirm role</button>
+                <button type="submit">{t("Confirm role")} </button>
               </form>
             )}
             <form
@@ -356,9 +441,9 @@ export default function Home() {
                 void run(() => mutate("me", d, "PATCH"));
               }}
             >
-              <Input name="display_name" label="Display name" />
-              <Input name="district" label="District" />
-              <button type="submit">Save profile</button>
+              <Input name="display_name" label={t("Display name")} />
+              <Input name="district" label={t("District")} />
+              <button type="submit">{t("Save profile")} </button>
             </form>
             <form
               onSubmit={(e) => {
@@ -372,8 +457,12 @@ export default function Home() {
                 });
               }}
             >
-              <Input name="password" label="New password" type="password" />
-              <button type="submit">Update password</button>
+              <Input
+                name="password"
+                label={t("New password")}
+                type="password"
+              />
+              <button type="submit">{t("Update password")} </button>
             </form>
             <button
               onClick={() =>
@@ -383,25 +472,28 @@ export default function Home() {
                 })
               }
             >
-              Sign out
+              {t("Sign out")}{" "}
             </button>
             <form
               onSubmit={(e) => {
                 const d = values(e);
-                void run(() => mutate("me/language", d, "PUT"));
+                void run(async () => {
+                  await mutate("me/language", d, "PUT");
+                  setLocale(d.language as "te" | "hi" | "en");
+                });
               }}
             >
               <label>
-                Preferred language
+                {t("Preferred language")}{" "}
                 <select name="language" defaultValue={profile.language}>
                   <option value="en">English</option>
                   <option value="te">తెలుగు</option>
                   <option value="hi">हिन्दी</option>
                 </select>
               </label>
-              <button type="submit">Save preference</button>
+              <button type="submit">{t("Save preference")} </button>
             </form>
-            <h2>Notifications</h2>
+            <h2>{t("Notifications")} </h2>
             {notices.map((n) => (
               <article key={n.id}>
                 {n.event} · {n.target_id}{" "}
@@ -415,7 +507,7 @@ export default function Home() {
                     })
                   }
                 >
-                  Open offer
+                  {t("Open offer")}{" "}
                 </button>{" "}
                 {!n.read_at && (
                   <button
@@ -423,14 +515,15 @@ export default function Home() {
                       void run(() => mutate("notifications/" + n.id + "/read"))
                     }
                   >
-                    Mark read
+                    {t("Mark read")}{" "}
                   </button>
                 )}
               </article>
             ))}
             {profile.role === "admin" && (
               <>
-                <h2>Report queue</h2>
+                <Operations />
+                <h2>{t("Report queue")} </h2>
                 {cases.map((c) => (
                   <article key={c.id}>
                     {c.category} · {c.description}
@@ -443,8 +536,11 @@ export default function Home() {
                           );
                         }}
                       >
-                        <Input name="resolution" label="Decision and reason" />
-                        <button type="submit">Resolve</button>
+                        <Input
+                          name="resolution"
+                          label={t("Decision and reason")}
+                        />
+                        <button type="submit">{t("Resolve")} </button>
                       </form>
                     )}
                   </article>
@@ -460,6 +556,7 @@ export default function Home() {
               const q = new URLSearchParams(
                 Object.entries(values(e)).filter(([, v]) => v),
               );
+              setLastSearch(q.toString());
               void run(async () =>
                 setLots((await api<{ data: Lot[] }>("listings?" + q)).data),
               );
@@ -467,75 +564,126 @@ export default function Home() {
           >
             <References
               name="commodity_id"
-              label="Crop"
+              label={t("Crop")}
               rows={crops}
               optional
             />
             <Input
               name="location"
-              label="District or location"
+              label={t("District or location")}
               required={false}
             />
             <Input
               name="available_by"
-              label="Available by"
+              label={t("Available by")}
               type="date"
               required={false}
             />
             <Input
               name="min_quantity"
-              label="Minimum quantity"
+              label={t("Minimum quantity")}
               type="number"
               required={false}
             />
             <Unit name="quantity_unit" />
-            <button type="submit">Find lots</button>
+            <button type="submit">{t("Find lots")} </button>
           </form>
+          {profile?.role === "buyer" && (
+            <div className="actions">
+              {lastSearch && (
+                <button
+                  onClick={() =>
+                    void run(async () => {
+                      const uid = (await auth!.auth.getSession()).data.session
+                        ?.user.id;
+                      if (!uid) return;
+                      const list = [...new Set([...saved, lastSearch])].slice(
+                        -20,
+                      );
+                      localStorage.setItem(
+                        "mandi-searches-" + uid,
+                        JSON.stringify(list),
+                      );
+                      setSaved(list);
+                    })
+                  }
+                >
+                  {t("Save search")}
+                </button>
+              )}
+              {saved.map((q) => (
+                <button
+                  key={q}
+                  onClick={() =>
+                    void run(async () => {
+                      setLots(
+                        (await api<{ data: Lot[] }>("listings?" + q)).data,
+                      );
+                      setLastSearch(q);
+                    })
+                  }
+                >
+                  {t("Saved search")} ·{" "}
+                  {Array.from(new URLSearchParams(q).values()).join(" · ")}
+                </button>
+              ))}
+            </div>
+          )}
           {profile?.role === "farmer" && (
             <details>
-              <summary>Create a lot</summary>
+              <summary>{t("Create a lot")} </summary>
               <form
                 onSubmit={(e) => {
                   const d = values(e);
                   void run(() => mutate("listings", d));
                 }}
               >
-                <References name="commodity_id" label="Crop" rows={crops} />
-                <Input name="quantity" label="Quantity" type="number" />
+                <References
+                  name="commodity_id"
+                  label={t("Crop")}
+                  rows={crops}
+                />
+                <Input name="quantity" label={t("Quantity")} type="number" />
                 <Unit name="quantity_unit" />
                 <Input
                   name="quality_notes"
-                  label="Quality notes"
+                  label={t("Quality notes")}
                   required={false}
                 />
-                <Input name="public_location_label" label="Public location" />
+                <Input
+                  name="public_location_label"
+                  label={t("Public location")}
+                />
                 <Input
                   name="availability_from"
-                  label="Available from"
+                  label={t("Available from")}
                   type="date"
                 />
-                <button type="submit">Save draft</button>
+                <button type="submit">{t("Save draft")} </button>
               </form>
             </details>
           )}
-          <h2>Published lots</h2>
-          {!lots.length && <p>No published lots match.</p>}
+          <h2>{t("Published lots")} </h2>
+          {!lots.length && <p>{t("No published lots match.")} </p>}
           {lots.map((l) => (
             <article key={l.id}>
               <h3>
                 {crop(l.commodity_id)} · {l.quantity} {l.quantity_unit}
               </h3>
               <p>
-                {l.public_location_label} · Available {l.availability_from} ·{" "}
-                {l.quality_notes}
+                {l.public_location_label} {t("· Available")}{" "}
+                {l.availability_from} · {l.quality_notes}
               </p>
+              <ListingPhotos id={l.id} />
               {profile?.role === "buyer" && (
-                <button onClick={() => setSelected(l)}>Prepare bid</button>
+                <button onClick={() => setSelected(l)}>
+                  {t("Prepare bid")}{" "}
+                </button>
               )}
               {profile && (
                 <button
                   onClick={() => {
-                    const category = prompt("Reason for reporting this lot");
+                    const category = prompt(t("Reason for reporting this lot"));
                     if (category)
                       void run(() =>
                         mutate("reports", {
@@ -546,7 +694,7 @@ export default function Home() {
                       );
                   }}
                 >
-                  Report lot
+                  {t("Report lot")}{" "}
                 </button>
               )}
             </article>
@@ -555,7 +703,7 @@ export default function Home() {
             <form
               onSubmit={(e) => {
                 const d = values(e);
-                if (confirm("Submit this offer for the full lot?"))
+                if (confirm(t("Submit this offer for the full lot?")))
                   void run(() =>
                     mutate("listings/" + selected.id + "/bids", {
                       ...d,
@@ -571,7 +719,7 @@ export default function Home() {
               }}
             >
               <h2>
-                Bid for {selected.quantity} {selected.quantity_unit}
+                {t("Bid for")} {selected.quantity} {selected.quantity_unit}
               </h2>
               <Input
                 name="offered_price"
@@ -580,26 +728,26 @@ export default function Home() {
               />
               <Input
                 name="validity_until"
-                label="Valid until"
+                label={t("Valid until")}
                 type="datetime-local"
               />
-              <Input name="terms" label="Offer terms" />
+              <Input name="terms" label={t("Offer terms")} />
               <Input
                 name="transport_cost"
-                label="Known transport cost (INR)"
+                label={t("Known transport cost (INR)")}
                 type="number"
                 required={false}
               />
               <Input
                 name="handling_cost"
-                label="Known handling cost (INR)"
+                label={t("Known handling cost (INR)")}
                 type="number"
                 required={false}
               />
-              <button type="submit">Review and submit</button>
+              <button type="submit">{t("Review and submit")} </button>
             </form>
           )}
-          {mine.length > 0 && <h2>My lots</h2>}
+          {mine.length > 0 && <h2>{t("My lots")} </h2>}
           {mine.map((l) => (
             <article key={l.id}>
               <h3>
@@ -640,12 +788,12 @@ export default function Home() {
                         );
                     }}
                   >
-                    Edit notes
+                    {t("Edit notes")}{" "}
                   </button>
                 )}
                 {l.status === "draft" && (
                   <label>
-                    Add photo
+                    {t("Add photo")}{" "}
                     <input
                       type="file"
                       accept="image/jpeg,image/png,image/webp"
@@ -682,13 +830,13 @@ export default function Home() {
                       : []
                 ).map((a) => (
                   <button
-                    key={a}
+                    key={t(a)}
                     onClick={() => {
-                      if (confirm(a + " this lot?"))
+                      if (confirm(t(a) + " · " + t("Confirm this action?")))
                         void run(() => mutate("listings/" + l.id + "/" + a));
                     }}
                   >
-                    {a}
+                    {t(a)}
                   </button>
                 ))}
                 <button
@@ -700,26 +848,64 @@ export default function Home() {
                     )
                   }
                 >
-                  Compare offers
+                  {t("Compare offers")}{" "}
                 </button>
               </div>
             </article>
           ))}
-          {offers.length > 0 && <h2>Offers</h2>}
+          {offers.length > 0 && <h2>{t("Offers")} </h2>}
           {offers.map((o) => (
             <article key={o.id}>
               <h3>
                 {o.offered_price} INR/{o.price_unit} · {o.status}
               </h3>
               <p>
-                {o.quantity} {o.quantity_unit} · {o.terms} · Valid until{" "}
+                {o.quantity} {o.quantity_unit} · {o.terms} {t("· Valid until")}{" "}
                 {o.validity_until}
               </p>
               {o.estimated_net !== undefined && (
                 <p>
-                  Estimated net ₹{o.estimated_net} · Unknown costs excluded:{" "}
+                  {t("Estimated net ₹")} {o.estimated_net}{" "}
+                  {t("· Unknown costs excluded:")}{" "}
                   {o.excluded_unknown_costs?.join(", ") || "none declared"}
                 </p>
+              )}
+              {o.buyer_verification && (
+                <p>
+                  {t("Checked:")} {o.buyer_verification.check_label} ·{" "}
+                  {o.buyer_verification.reviewer_label} ·{" "}
+                  {o.buyer_verification.reviewed_at}
+                </p>
+              )}
+              {profile?.role === "buyer" && o.status === "active" && (
+                <button
+                  onClick={() => {
+                    const offered_price = prompt(
+                      "Revised price in INR per " + o.price_unit,
+                      String(o.offered_price),
+                    );
+                    if (offered_price)
+                      void run(() =>
+                        mutate(
+                          "bids/" + o.id,
+                          {
+                            offered_price,
+                            price_unit: o.price_unit,
+                            currency: "INR",
+                            quantity: o.quantity,
+                            quantity_unit: o.quantity_unit,
+                            terms: o.terms,
+                            validity_until: o.validity_until,
+                            transport_cost: o.transport_cost,
+                            handling_cost: o.handling_cost,
+                          },
+                          "PATCH",
+                        ),
+                      );
+                  }}
+                >
+                  {t("Revise price")}{" "}
+                </button>
               )}
               {o.status === "active" &&
                 (profile?.role === "buyer"
@@ -727,13 +913,13 @@ export default function Home() {
                   : ["accept", "decline"]
                 ).map((a) => (
                   <button
-                    key={a}
+                    key={t(a)}
                     onClick={() => {
-                      if (confirm(a + " offer?"))
+                      if (confirm(t(a) + " · " + t("Confirm this action?")))
                         void run(() => mutate("bids/" + o.id + "/" + a));
                     }}
                   >
-                    {a}
+                    {t(a)}
                   </button>
                 ))}
             </article>
@@ -757,7 +943,7 @@ export default function Home() {
                 setChat(c.id);
               }}
             >
-              Lot {c.listing_id}
+              {t("Lot")} {c.listing_id}
             </button>
           ))}
           {chat && (
@@ -778,7 +964,7 @@ export default function Home() {
                     );
                 }}
               >
-                Block participant
+                {t("Block participant")}{" "}
               </button>
               <ul>
                 {messages.map((m) => (
@@ -799,7 +985,7 @@ export default function Home() {
                           );
                       }}
                     >
-                      Report
+                      {t("Report")}{" "}
                     </button>
                   </li>
                 ))}
@@ -826,13 +1012,14 @@ export default function Home() {
                   });
                 }}
               >
-                <Input name="body" label="Message" />
-                <button type="submit">Send</button>
+                <Input name="body" label={t("Message")} />
+                <button type="submit">{t("Send")} </button>
               </form>
             </>
           )}
         </>
       )}
+      <Privacy />
     </>
   );
 }

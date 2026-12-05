@@ -44,7 +44,12 @@ def observations(db, filters, start, end, limit, cursor):
     params = []
     for key, value in filters.items():
         if value is not None:
-            where.append("o." + key + "=%s")
+            column = {
+                "state": "m.state",
+                "district": "m.district",
+                "variety": "v.name",
+            }.get(key, "o." + key)
+            where.append(column + "=%s")
             params.append(value)
     for clause, value in [
         ("o.observation_date >= %s", start),
@@ -91,6 +96,9 @@ def prices(
     commodity_id: UUID | None = None,
     variety_id: UUID | None = None,
     grade: str | None = Query(None, max_length=100),
+    state: str | None = Query(None, max_length=100),
+    district: str | None = Query(None, max_length=100),
+    variety: str | None = Query(None, max_length=100),
     start: date | None = Query(None, alias="from"),
     end: date | None = Query(None, alias="to"),
     limit: int = Query(30, ge=1, le=365),
@@ -104,6 +112,9 @@ def prices(
             commodity_id=commodity_id,
             variety_id=variety_id,
             grade=grade,
+            state=state,
+            district=district,
+            variety=variety,
         ),
         start,
         end,
@@ -145,10 +156,62 @@ def compare(
 
 @router.get("/forecasts")
 def forecast(
-    market_id: UUID, commodity_id: UUID, horizon_days: int = Query(1, ge=1, le=7)
+    market_id: UUID,
+    commodity_id: UUID,
+    horizon_days: int = Query(1, ge=1, le=7),
+    variety_id: UUID | None = None,
+    grade: str | None = None,
+    price_unit: str = Query("quintal", pattern="^(kg|quintal)$"),
+    db=DB,
 ):
+    if os.getenv("FORECAST_ENABLED", "false").lower() == "true":
+        row = db.execute(
+            """SELECT f.*,r.name AS model_name,r.training_start,r.training_end
+           FROM forecasts f JOIN model_registry r ON r.version=f.model_version
+           WHERE r.enabled AND f.market_id=%s AND f.commodity_id=%s AND f.horizon_days=%s
+           AND f.target_date=(now() AT TIME ZONE 'UTC')::date+%s AND f.variety_id IS NOT DISTINCT FROM %s AND f.grade IS NOT DISTINCT FROM %s
+           AND f.price_unit=%s AND f.data_through_date>=(now() AT TIME ZONE 'UTC')::date-%s
+           ORDER BY f.generated_at DESC LIMIT 1""",
+            (
+                market_id,
+                commodity_id,
+                horizon_days,
+                horizon_days,
+                variety_id,
+                grade,
+                price_unit,
+                int(os.getenv("PRICE_STALE_DAYS", "3")),
+            ),
+        ).fetchone()
+        if row:
+            return {
+                "data": dict(
+                    row,
+                    quality_status="reviewed",
+                    interval_target=0.90,
+                    disclaimer="Estimate only. Actual trading prices may differ.",
+                )
+            }
     return {
         "data": None,
         "quality_status": "unavailable",
         "reason": "No approved model for this market, commodity and horizon.",
     }
+
+
+@router.get("/markets/nearby")
+def nearby(
+    latitude: float = Query(ge=-90, le=90),
+    longitude: float = Query(ge=-180, le=180),
+    radius_km: float = Query(50, gt=0, le=500),
+    db=DB,
+):
+    # Great-circle distance for operator-verified public market coordinates.
+    # No device coordinates are stored.
+    return db.execute(
+        """WITH distances AS (SELECT m.*,p.source,6371.0088 * acos(least(1,greatest(-1,
+        sin(radians(%s))*sin(radians(p.latitude::float8)) + cos(radians(%s))*cos(radians(p.latitude::float8))*cos(radians(p.longitude::float8-%s))))) AS km
+        FROM markets m JOIN market_points p ON p.market_id=m.id)
+        SELECT * FROM distances WHERE km<=%s ORDER BY km,id LIMIT 100""",
+        (latitude, latitude, longitude, radius_km),
+    ).fetchall()

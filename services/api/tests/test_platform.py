@@ -71,9 +71,10 @@ class Platform(unittest.TestCase):
             cls.addClassCleanup(pgserver.pg_ctl, ["stop", "-w"], pgdata=cluster)
             cls.dsn = f"postgresql://suite:{password}@127.0.0.1:{port}/postgres"
         os.environ["DATABASE_URL"] = cls.dsn
-        with psycopg.connect(cls.dsn) as db:
-            for migration in sorted((ROOT / "supabase/migrations").glob("*.sql")):
-                db.execute(migration.read_text())
+        from infra.migrate import migrate
+
+        migrate(cls.dsn)
+        migrate(cls.dsn)
         ingest(cls.dsn, SOURCE, CSV)
         app.dependency_overrides[identity] = synthetic
         cls.api = TestClient(app, base_url="http://test/api/v1")
@@ -82,8 +83,6 @@ class Platform(unittest.TestCase):
     def tearDownClass(cls):
         app.dependency_overrides.clear()
         cls.api.close()
-        if hasattr(cls, "pg"):
-            cls.pg.cleanup()
 
     def user(self, role):
         return {"x-test-actor": role + "/" + str(uuid4())}
@@ -103,6 +102,9 @@ class Platform(unittest.TestCase):
         )
         self.assertEqual(
             ingest(self.dsn, SOURCE, CSV.replace(b"10,30", b"50,30"))["rejected"], 1
+        )
+        self.assertEqual(
+            self.check("GET", "markets/nearby?latitude=17&longitude=78"), []
         )
         row = self.check("GET", "prices")["data"][0]
         self.assertEqual((row["freshness"], row["modal_price"]), ("stale", "21"))
@@ -188,6 +190,67 @@ class Platform(unittest.TestCase):
             json={"resolution": "Checked synthetic case"},
         )
 
+    def test_onboarding_and_moderation(self):
+        user = self.user("member")
+        self.check("POST", "me/enroll", 422, headers=user, json={"role": "admin"})
+        self.check("POST", "me/enroll", headers=user, json={"role": "farmer"})
+        self.assertEqual(self.check("GET", "me", headers=user)["role"], "farmer")
+        self.check("POST", "me/enroll", 409, headers=user, json={"role": "buyer"})
+        self.check("PUT", "me/language", headers=user, json={"language": "te"})
+        self.assertEqual(self.check("GET", "me", headers=user)["language"], "te")
+        lot = self.check(
+            "POST",
+            "listings",
+            201,
+            headers=user,
+            json={
+                "commodity_id": self.check("GET", "commodities")[0]["id"],
+                "quantity": "1",
+                "quantity_unit": "kg",
+                "availability_from": "2026-01-01",
+                "public_location_label": "Synthetic",
+            },
+        )["id"]
+        self.check("POST", f"listings/{lot}/publish", headers=user)
+        admin = self.user("admin")
+        self.check(
+            "POST",
+            f"admin/listings/{lot}/pause",
+            headers=admin,
+            json={"resolution": "Review"},
+        )
+        self.check("POST", f"listings/{lot}/publish", 403, headers=user)
+        self.check(
+            "POST",
+            f"admin/listings/{lot}/release",
+            headers=admin,
+            json={"resolution": "Resolved"},
+        )
+        self.check("POST", f"listings/{lot}/publish", headers=user)
+        self.check("POST", f"listings/{lot}/close", headers=user)
+
+    def test_push_token_ownership(self):
+        from cryptography.fernet import Fernet
+        from unittest.mock import patch
+
+        owner = self.user("buyer")
+        with patch.dict(
+            os.environ, DEVICE_ENCRYPTION_KEY=Fernet.generate_key().decode()
+        ):
+            record = self.check(
+                "POST",
+                "devices/push-tokens",
+                headers=owner,
+                json={"token": "synthetic-device-registration", "platform": "android"},
+            )
+            self.check(
+                "DELETE",
+                "devices/push-tokens/" + record["id"],
+                404,
+                headers=self.user("buyer"),
+            )
+            self.check("DELETE", "devices/push-tokens/" + record["id"], headers=owner)
+
     def test_forecast_safety(self):
         self.assertIsNone(
             self.check("GET", f"forecasts?market_id={uuid4()}&commodity_id={uuid4()}")[
@@ -217,3 +280,50 @@ class Platform(unittest.TestCase):
             {"last", "seasonal", "median", "trend"},
         )
         self.assertTrue(all(r["mae"] == 0 for r in report["metrics"]))
+
+    def test_restore_rehearsal(self):
+        """Restore a real backup to a separate database in the isolated suite cluster."""
+        import subprocess
+        from pgserver._commands import POSTGRES_BIN_PATH
+        from psycopg.conninfo import conninfo_to_dict, make_conninfo
+        from psycopg import sql
+
+        archive = Path(self.temp.name) / "fixture.dump"
+        args = conninfo_to_dict(self.dsn)
+        env = {**os.environ, "PGPASSWORD": args.pop("password", "")}
+        source = make_conninfo(**args)
+        name = "restore_" + uuid4().hex
+        with psycopg.connect(self.dsn, autocommit=True) as db:
+            db.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(name)))
+        dest = make_conninfo(**dict(args, dbname=name))
+        subprocess.run(
+            [
+                POSTGRES_BIN_PATH / "pg_dump",
+                "--format=custom",
+                "--file",
+                str(archive),
+                "--dbname",
+                source,
+            ],
+            env=env,
+            check=True,
+        )
+        subprocess.run(
+            [
+                POSTGRES_BIN_PATH / "pg_restore",
+                "--exit-on-error",
+                "--dbname",
+                dest,
+                str(archive),
+            ],
+            env=env,
+            check=True,
+        )
+        with psycopg.connect(dest, password=env["PGPASSWORD"]) as db:
+            self.assertGreater(
+                db.execute("SELECT count(*) FROM mandi.observations").fetchone()[0], 0
+            )
+            db.execute("SET LOCAL ROLE mandi_request")
+            self.assertEqual(
+                db.execute("SELECT count(*) FROM mandi.profiles").fetchone()[0], 0
+            )

@@ -1,3 +1,4 @@
+import { LanguageProvider } from "../lib/language";
 import "./style.css";
 export const metadata = {
   title: "MandiMitra | Market & trade",
@@ -11,7 +12,9 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           <b>MandiMitra</b>
           <span>Market & trade</span>
         </header>
-        <main>{children}</main>
+        <main>
+          <LanguageProvider>{children}</LanguageProvider>
+        </main>
       </body>
     </html>
   );

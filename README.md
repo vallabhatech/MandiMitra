@@ -9,14 +9,14 @@
 </p>
 
 <p align="center">
-  <img alt="Status" src="https://img.shields.io/badge/status-Project%20Blueprint-blue" />
+  <img alt="Status" src="https://img.shields.io/badge/status-Pilot%20implementation-blue" />
   <img alt="Platform" src="https://img.shields.io/badge/platform-Android%20%2B%20Web-brightgreen" />
   <img alt="Backend" src="https://img.shields.io/badge/backend-FastAPI%20%7C%20PostgreSQL-009688" />
   <img alt="ML" src="https://img.shields.io/badge/ML-Price%20Forecasting-orange" />
   <img alt="Languages" src="https://img.shields.io/badge/languages-English%20%7C%20Telugu%20%7C%20Hindi-purple" />
 </p>
 
-> **Project stage:** Planning and product specification. This repository currently contains the project blueprint only. No production application, trained forecasting model, verified live integration, or deployed service is claimed to exist yet.
+> **Project stage:** Implemented development platform. The API, PostgreSQL migrations, web portal, Android client and isolated tests are in this branch. Live provider reconciliation, reviewed forecasts and field sign-off are pending. See the [setup guide](docs/13-running-and-release.md) and [requirement matrix](docs/14-verification.md).
 
 ---
 
@@ -76,7 +76,7 @@ flowchart LR
 
 ## 6. Planned platform and technology
 
-The stack below is a proposed implementation baseline, not a statement about code already present.
+The original architecture baseline is shown below. Implementation evidence and external dependencies are tracked in the requirement matrix.
 
 | Layer | Proposed choice | Responsibility |
 |---|---|---|
@@ -162,10 +162,22 @@ Targets must be set after baseline measurement and farmer/buyer discovery. No in
 - Personal contact details should not be publicly exposed by default.
 - Voice and translation failures must have a typed/manual fallback.
 
-## 12. Current status
+## 12. Run the application
 
-| Area | Status |
+Start with the [setup and release guide](docs/13-running-and-release.md). It covers the migration runner, least-privilege database role, Supabase settings, client builds, ingestion, optional push and the forecast release gate.
+
+| Component | Implementation |
 |---|---|
+| Observed market data | [OGD importer](services/ingestion), [public API](services/api/app/market.py) |
+| Forecast research and controlled release | [Evaluation and release](services/forecasting) |
+| Listings, bids and comparison | [Marketplace](services/api/app/trade.py) |
+| Profiles, chat, reports and notifications | [Community](services/api/app/community.py), [safety and media](services/api/app/safety.py) |
+| PostgreSQL | [Versioned migrations](supabase/migrations), [migration runner](infra/migrate.py) |
+| Buyer and operator portal | [Next.js client](apps/buyer-web) |
+| Farmer application | [Android client](apps/farmer-android) |
+| Evidence and remaining pilot work | [Verification matrix](docs/14-verification.md), [CI](.github/workflows/ci.yml) |
+
+---|---|
 | Product concept and documentation | In this repository |
 | UI / mobile application | Not implemented |
 | Backend API | Not implemented |
